@@ -1,0 +1,20 @@
+{
+  "name": "homertc",
+  "version": "0.1.0",
+  "description": "Self-hosted peer-to-peer video calls for home servers and Raspberry Pi",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "keywords": [],
+  "author": "rezervec",
+  "license": "ISC",
+  "devEngines": {
+    "packageManager": {
+      "name": "pnpm",
+      "version": "^11.9.0",
+      "onFail": "download"
+    }
+  },
+  "type": "module"
+}
