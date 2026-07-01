@@ -1,20 +1,35 @@
 {
   "name": "homertc",
   "version": "0.1.0",
-  "description": "Self-hosted peer-to-peer video calls for home servers and Raspberry Pi",
-  "main": "index.js",
-  "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
-  },
-  "keywords": [],
+  "private": true,
+  "description": "Small self-hosted WebRTC app for home servers and Raspberry Pi.",
+  "type": "module",
+  "license": "MIT",
   "author": "rezervec",
-  "license": "ISC",
-  "devEngines": {
-    "packageManager": {
-      "name": "pnpm",
-      "version": "^11.9.0",
-      "onFail": "download"
-    }
+  "packageManager": "pnpm@11.9.0",
+  "engines": {
+    "node": ">=20.0.0"
   },
-  "type": "module"
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev": "pnpm -r --parallel --if-present dev",
+    "dev:web": "pnpm --filter @homertc/web dev",
+    "dev:signaling": "pnpm --filter @homertc/signaling dev",
+    "build": "pnpm -r --if-present build",
+    "typecheck": "pnpm -r --if-present typecheck",
+    "lint": "pnpm -r --if-present lint",
+    "test": "pnpm -r --if-present test"
+  },
+  "keywords": [
+    "webrtc",
+    "self-hosted",
+    "raspberry-pi",
+    "home-server"
+  ],
+  "devDependencies": {
+    "typescript": "^5.8.0"
+  }
 }

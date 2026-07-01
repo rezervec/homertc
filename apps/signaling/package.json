@@ -1,0 +1,14 @@
+{
+  "name": "@homertc/signaling",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Signaling service placeholder for HomeRTC.",
+  "type": "module",
+  "scripts": {
+    "dev": "echo \"@homertc/signaling: signaling server is not implemented yet\"",
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "lint": "echo \"@homertc/signaling: lint not configured yet\"",
+    "test": "echo \"@homertc/signaling: tests not configured yet\""
+  }
+}

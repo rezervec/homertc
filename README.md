@@ -1,0 +1,55 @@
+# HomeRTC
+
+HomeRTC is a small self-hosted WebRTC app for private browser-to-browser video calls on home servers and Raspberry Pi.
+
+The repository is currently an initial scaffold. WebRTC call logic, protocol schemas, and the signaling server are intentionally not implemented yet.
+
+## Goals
+
+- Run on a small home server or Raspberry Pi.
+- Keep audio and video peer-to-peer whenever possible.
+- Use a small signaling service only for room coordination and WebRTC message exchange.
+- Support optional coturn deployment for difficult NAT or firewall cases.
+
+## Workspace
+
+```text
+apps/
+  web/          Future browser client
+  signaling/    Future signaling service
+packages/
+  protocol/     Future shared message contracts
+docs/
+  architecture.md
+  technical-scope.md
+```
+
+## Getting Started
+
+Requirements:
+
+- Node.js 20 or newer
+- pnpm 11
+
+Install dependencies:
+
+```sh
+pnpm install
+```
+
+Run the current placeholder scripts:
+
+```sh
+pnpm typecheck
+pnpm dev:web
+pnpm dev:signaling
+```
+
+## Documentation
+
+- [Architecture](docs/architecture.md)
+- [Technical scope](docs/technical-scope.md)
+
+## License
+
+MIT

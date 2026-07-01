@@ -1,0 +1,13 @@
+{
+  "name": "@homertc/protocol",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Shared protocol contracts placeholder for HomeRTC.",
+  "type": "module",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "lint": "echo \"@homertc/protocol: lint not configured yet\"",
+    "test": "echo \"@homertc/protocol: tests not configured yet\""
+  }
+}
