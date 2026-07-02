@@ -1,15 +1,23 @@
 # @homertc/protocol
 
-Placeholder for shared protocol contracts between the web client and signaling service.
+Shared signaling protocol contracts between the web client and signaling service.
 
-Current scope:
+The package defines Zod schemas and inferred TypeScript types for room lifecycle and WebRTC negotiation messages. It does not implement transport, room storage, or WebRTC behavior.
 
-- no message schemas
-- no validation logic
-- no protocol versioning
+## Message Kinds
 
-Expected later responsibilities:
+- `join-room`
+- `leave-room`
+- `peer-joined`
+- `peer-left`
+- `offer`
+- `answer`
+- `ice-candidate`
+- `error`
 
-- shared TypeScript types
-- validated signaling message contracts
-- protocol version metadata
+## Scripts
+
+```sh
+pnpm --filter @homertc/protocol build
+pnpm --filter @homertc/protocol test
+```
