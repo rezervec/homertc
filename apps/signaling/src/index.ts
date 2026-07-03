@@ -228,10 +228,7 @@ function forwardPeerMessage(
 ): void {
   const fromMembership = rooms.getConnectionMembership(socket);
 
-  if (
-    fromMembership?.roomId !== message.roomId ||
-    fromMembership.peerId !== message.fromPeerId
-  ) {
+  if (fromMembership === undefined) {
     sendError(socket, {
       code: "peer-not-found",
       message: "Sending peer is not joined on this connection.",
@@ -247,6 +244,48 @@ function forwardPeerMessage(
         kind: message.kind,
       },
       "unjoined peer tried to send signaling message",
+    );
+    return;
+  }
+
+  if (fromMembership.roomId !== message.roomId) {
+    sendError(socket, {
+      code: "room-not-found",
+      message: "Sending peer is not joined to that room.",
+      requestKind: message.kind,
+      roomId: message.roomId,
+      peerId: message.fromPeerId,
+    });
+    log.warn(
+      {
+        currentRoomId: fromMembership.roomId,
+        roomId: message.roomId,
+        fromPeerId: message.fromPeerId,
+        toPeerId: message.toPeerId,
+        kind: message.kind,
+      },
+      "peer tried to send signaling message outside current room",
+    );
+    return;
+  }
+
+  if (fromMembership.peerId !== message.fromPeerId) {
+    sendError(socket, {
+      code: "peer-not-found",
+      message: "Sending peer is not joined on this connection.",
+      requestKind: message.kind,
+      roomId: message.roomId,
+      peerId: message.fromPeerId,
+    });
+    log.warn(
+      {
+        roomId: message.roomId,
+        fromPeerId: message.fromPeerId,
+        joinedPeerId: fromMembership.peerId,
+        toPeerId: message.toPeerId,
+        kind: message.kind,
+      },
+      "peer tried to send signaling message for another sender",
     );
     return;
   }
