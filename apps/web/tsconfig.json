@@ -3,13 +3,15 @@
   "compilerOptions": {
     "composite": true,
     "rootDir": "src",
-    "outDir": "dist",
+    "outDir": "dist-types",
     "lib": [
       "ES2022",
       "DOM",
       "DOM.Iterable"
     ],
-    "jsx": "react-jsx"
+    "types": [
+      "vite/client"
+    ]
   },
   "include": [
     "src"

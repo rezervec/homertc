@@ -2,13 +2,17 @@
   "name": "@homertc/web",
   "version": "0.0.0",
   "private": true,
-  "description": "Browser client placeholder for HomeRTC.",
+  "description": "Browser client for HomeRTC.",
   "type": "module",
   "scripts": {
-    "dev": "echo \"@homertc/web: web client is not implemented yet\"",
-    "build": "tsc -p tsconfig.json",
+    "dev": "vite --host 0.0.0.0",
+    "build": "pnpm run typecheck && vite build",
+    "preview": "vite preview --host 0.0.0.0",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "lint": "echo \"@homertc/web: lint not configured yet\"",
     "test": "echo \"@homertc/web: tests not configured yet\""
+  },
+  "devDependencies": {
+    "vite": "^8.1.3"
   }
 }

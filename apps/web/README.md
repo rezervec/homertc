@@ -1,15 +1,22 @@
 # @homertc/web
 
-Placeholder for the future Vite + React browser client.
+Vite + TypeScript browser client for HomeRTC.
 
-Current scope:
+## Runtime
 
-- no WebRTC peer connection code
-- no media permission flow
-- no room UI
+```sh
+pnpm --filter @homertc/web dev
+```
 
-Expected later responsibilities:
+By default, the dev client connects to `ws://<host>:3001/signaling`.
+Set `VITE_SIGNALING_URL` to use a different signaling server.
 
-- room entry and call UI
-- camera and microphone controls
-- local ICE server settings
+## Current Scope
+
+- room name input
+- join and leave controls
+- local camera preview
+- camera and microphone permission handling
+- basic signaling errors and peer presence
+
+No WebRTC peer connection logic is included yet.

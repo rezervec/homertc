@@ -1,0 +1,389 @@
+:root {
+  color: #202124;
+  background: #f4f2ed;
+  font-family:
+    Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI",
+    sans-serif;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  min-width: 320px;
+  min-height: 100vh;
+  margin: 0;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.78), rgba(255, 255, 255, 0)),
+    #f4f2ed;
+}
+
+button,
+input {
+  font: inherit;
+}
+
+button {
+  min-height: 44px;
+  border: 0;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+button:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+input {
+  width: 100%;
+  min-height: 44px;
+  border: 1px solid #c7c0b6;
+  border-radius: 8px;
+  padding: 0 12px;
+  color: #202124;
+  background: #fffdf8;
+  outline: none;
+}
+
+input:focus {
+  border-color: #2f6f55;
+  box-shadow: 0 0 0 3px rgba(47, 111, 85, 0.18);
+}
+
+input:disabled {
+  color: #6a6964;
+  background: #ebe7df;
+}
+
+.app-shell {
+  width: min(1180px, calc(100% - 32px));
+  margin: 0 auto;
+  padding: 28px 0;
+}
+
+.topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 20px;
+}
+
+.eyebrow {
+  margin: 0 0 4px;
+  color: #6f4e37;
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0;
+  text-transform: uppercase;
+}
+
+h1,
+h2,
+p {
+  margin: 0;
+}
+
+h1 {
+  font-size: 1.55rem;
+  line-height: 1.2;
+}
+
+h2 {
+  font-size: 0.95rem;
+  line-height: 1.2;
+}
+
+.connection-pill {
+  min-width: 116px;
+  border: 1px solid #c7c0b6;
+  border-radius: 999px;
+  padding: 8px 12px;
+  color: #4d4b47;
+  background: #fffdf8;
+  font-size: 0.86rem;
+  font-weight: 700;
+  text-align: center;
+}
+
+.connection-pill[data-state="joining"] {
+  border-color: #c99337;
+  color: #6d4714;
+  background: #fff4db;
+}
+
+.connection-pill[data-state="joined"] {
+  border-color: #77a68a;
+  color: #245944;
+  background: #e7f3eb;
+}
+
+.connection-pill[data-state="disconnected"] {
+  border-color: #c97867;
+  color: #803222;
+  background: #ffe8e1;
+}
+
+.workspace {
+  display: grid;
+  grid-template-columns: minmax(300px, 360px) minmax(0, 1fr);
+  gap: 18px;
+  align-items: start;
+}
+
+.control-panel,
+.preview-panel {
+  border: 1px solid #d9d2c7;
+  border-radius: 8px;
+  background: rgba(255, 253, 248, 0.94);
+  box-shadow: 0 18px 46px rgba(64, 54, 39, 0.08);
+}
+
+.control-panel {
+  display: grid;
+  gap: 16px;
+  padding: 18px;
+}
+
+.field-group {
+  display: grid;
+  gap: 7px;
+}
+
+.field-group label {
+  color: #4d4b47;
+  font-size: 0.86rem;
+  font-weight: 700;
+}
+
+.button-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.primary-button {
+  color: #fffdf8;
+  background: #2f6f55;
+  font-weight: 800;
+}
+
+.primary-button:hover:not(:disabled) {
+  background: #275d48;
+}
+
+.secondary-button {
+  border: 1px solid #b9b0a5;
+  color: #202124;
+  background: #f6efe4;
+  font-weight: 800;
+}
+
+.secondary-button:hover:not(:disabled) {
+  background: #eee2d2;
+}
+
+.status-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  overflow: hidden;
+  border: 1px solid #dfd8cf;
+  border-radius: 8px;
+}
+
+.status-grid div {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  padding: 10px;
+  border-right: 1px solid #dfd8cf;
+  background: #faf7f0;
+}
+
+.status-grid div:last-child {
+  border-right: 0;
+}
+
+.status-grid span,
+.peer-list small,
+.preview-footer {
+  color: #6a6964;
+  font-size: 0.78rem;
+}
+
+.status-grid strong {
+  overflow: hidden;
+  color: #202124;
+  font-size: 0.9rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.peer-panel {
+  display: grid;
+  gap: 10px;
+}
+
+.section-heading,
+.preview-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.section-heading span {
+  min-width: 28px;
+  border-radius: 999px;
+  padding: 3px 8px;
+  color: #fffdf8;
+  background: #6f4e37;
+  font-size: 0.78rem;
+  font-weight: 800;
+  text-align: center;
+}
+
+.peer-list {
+  display: grid;
+  gap: 8px;
+  min-height: 44px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.peer-list li {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  border: 1px solid #dfd8cf;
+  border-radius: 8px;
+  padding: 9px 10px;
+  background: #fffdf8;
+}
+
+.peer-list span,
+.peer-list small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.peer-list span {
+  color: #202124;
+  font-weight: 800;
+}
+
+.peer-empty {
+  color: #6a6964;
+  font-size: 0.9rem;
+}
+
+.error-message {
+  border: 1px solid #cf8b78;
+  border-radius: 8px;
+  padding: 10px 12px;
+  color: #803222;
+  background: #ffe8e1;
+  line-height: 1.4;
+}
+
+.preview-panel {
+  overflow: hidden;
+}
+
+.video-frame {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  min-height: 320px;
+  background: #252724;
+}
+
+.video-frame video {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  background: #252724;
+}
+
+.video-placeholder {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  gap: 8px;
+  padding: 20px;
+  color: #f9f4ea;
+  text-align: center;
+}
+
+.video-placeholder strong {
+  font-size: 1.05rem;
+}
+
+.video-placeholder span {
+  color: #d9d2c7;
+  font-size: 0.92rem;
+}
+
+.preview-footer {
+  min-height: 48px;
+  padding: 0 16px;
+  border-top: 1px solid #d9d2c7;
+  background: #fffdf8;
+}
+
+@media (max-width: 860px) {
+  .workspace {
+    grid-template-columns: 1fr;
+  }
+
+  .control-panel {
+    order: 2;
+  }
+
+  .preview-panel {
+    order: 1;
+  }
+}
+
+@media (max-width: 560px) {
+  .app-shell {
+    width: min(100% - 20px, 1180px);
+    padding: 14px 0;
+  }
+
+  .topbar,
+  .section-heading,
+  .preview-footer {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .connection-pill {
+    width: 100%;
+  }
+
+  .status-grid,
+  .button-row {
+    grid-template-columns: 1fr;
+  }
+
+  .status-grid div {
+    border-right: 0;
+    border-bottom: 1px solid #dfd8cf;
+  }
+
+  .status-grid div:last-child {
+    border-bottom: 0;
+  }
+
+  .video-frame {
+    min-height: 220px;
+  }
+}
