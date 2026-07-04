@@ -13,13 +13,14 @@ HomeRTC is a small self-hosted WebRTC app for private peer-to-peer video calls o
 - No chat
 - No end-to-end encryption claims beyond native WebRTC behavior
 - No production SaaS hosting
+- No React
 
 ## Stack
 
 - Node.js
 - TypeScript
 - pnpm workspaces
-- Vite + React for web UI
+- Vite
 - Fastify + WebSocket for signaling
 - Zod for message validation
 - coturn as optional TURN server
