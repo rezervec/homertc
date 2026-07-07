@@ -172,6 +172,12 @@ h2 {
   gap: 10px;
 }
 
+.media-controls {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
 .primary-button {
   color: #fffdf8;
   background: #2f6f55;
@@ -191,6 +197,35 @@ h2 {
 
 .secondary-button:hover:not(:disabled) {
   background: #eee2d2;
+}
+
+.media-toggle {
+  border: 1px solid #b9b0a5;
+  color: #202124;
+  background: #fffdf8;
+  font-weight: 800;
+}
+
+.media-toggle[data-state="on"] {
+  border-color: #77a68a;
+  color: #245944;
+  background: #e7f3eb;
+}
+
+.media-toggle[data-state="off"] {
+  border-color: #c99337;
+  color: #6d4714;
+  background: #fff4db;
+}
+
+.media-toggle[data-state="missing"] {
+  border-color: #cf8b78;
+  color: #803222;
+  background: #ffe8e1;
+}
+
+.media-toggle:hover:not(:disabled) {
+  filter: brightness(0.98);
 }
 
 .status-grid {
@@ -450,7 +485,8 @@ h2 {
   }
 
   .status-grid,
-  .button-row {
+  .button-row,
+  .media-controls {
     grid-template-columns: 1fr;
   }
 
