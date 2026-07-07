@@ -123,6 +123,8 @@ let activeRoomId: string | undefined;
 let socket: WebSocket | undefined;
 let localStream: MediaStream | undefined;
 let isIntentionalDisconnect = false;
+let microphoneEnabled = true;
+let cameraEnabled = true;
 
 const app = document.querySelector<HTMLDivElement>("#app");
 
@@ -186,6 +188,27 @@ app.innerHTML = `
           </div>
         </div>
 
+        <div class="media-controls" aria-label="Media controls">
+          <button
+            class="media-toggle"
+            id="microphone-toggle"
+            type="button"
+            data-state="missing"
+            disabled
+          >
+            No microphone
+          </button>
+          <button
+            class="media-toggle"
+            id="camera-toggle"
+            type="button"
+            data-state="missing"
+            disabled
+          >
+            No camera
+          </button>
+        </div>
+
         <div class="peer-panel">
           <div class="section-heading">
             <h2>Room peers</h2>
@@ -202,8 +225,8 @@ app.innerHTML = `
           <div class="video-frame">
             <video id="local-video" autoplay muted playsinline></video>
             <div class="video-placeholder" id="video-placeholder">
-              <strong>Local preview</strong>
-              <span>Camera and microphone are off</span>
+              <strong id="video-placeholder-title">Local preview</strong>
+              <span id="video-placeholder-detail">Camera and microphone are off</span>
             </div>
           </div>
           <div class="preview-footer">
@@ -236,12 +259,18 @@ const microphoneStatus = getElement<HTMLElement>("microphone-status");
 const errorMessage = getElement<HTMLParagraphElement>("error-message");
 const localVideo = getElement<HTMLVideoElement>("local-video");
 const videoPlaceholder = getElement<HTMLDivElement>("video-placeholder");
+const videoPlaceholderTitle = getElement<HTMLElement>("video-placeholder-title");
+const videoPlaceholderDetail = getElement<HTMLElement>(
+  "video-placeholder-detail",
+);
 const peerList = getElement<HTMLUListElement>("peer-list");
 const peerCount = getElement<HTMLSpanElement>("peer-count");
 const remoteGrid = getElement<HTMLDivElement>("remote-grid");
 const remoteCount = getElement<HTMLSpanElement>("remote-count");
 const mediaStatusText = getElement<HTMLSpanElement>("media-status");
 const roomStatus = getElement<HTMLSpanElement>("room-status");
+const microphoneToggle = getElement<HTMLButtonElement>("microphone-toggle");
+const cameraToggle = getElement<HTMLButtonElement>("camera-toggle");
 
 roomInput.value = window.localStorage.getItem("homertc:last-room") ?? "";
 nameInput.value = window.localStorage.getItem("homertc:display-name") ?? "";
@@ -252,6 +281,12 @@ roomForm.addEventListener("submit", (event) => {
 });
 leaveButton.addEventListener("click", () => {
   leaveRoom();
+});
+microphoneToggle.addEventListener("click", () => {
+  toggleLocalMedia("audio");
+});
+cameraToggle.addEventListener("click", () => {
+  toggleLocalMedia("video");
 });
 window.addEventListener("beforeunload", () => {
   leaveRoom({ stopMedia: true });
@@ -320,14 +355,11 @@ async function startLocalPreview(): Promise<void> {
   }
 
   try {
-    localStream = await navigator.mediaDevices.getUserMedia({
-      audio: true,
-      video: {
-        facingMode: "user",
-        width: { ideal: 1280 },
-        height: { ideal: 720 },
-      },
-    });
+    microphoneEnabled = true;
+    cameraEnabled = true;
+    localStream = await requestLocalStream();
+    bindLocalTrackEvents();
+    applyLocalMediaState();
     localVideo.srcObject = localStream;
     await localVideo.play().catch(() => undefined);
     mediaStatus = "ready";
@@ -335,6 +367,65 @@ async function startLocalPreview(): Promise<void> {
     mediaStatus = isPermissionDenied(error) ? "blocked" : "unavailable";
     throw error;
   }
+}
+
+async function requestLocalStream(): Promise<MediaStream> {
+  try {
+    return await navigator.mediaDevices.getUserMedia(getFullMediaConstraints());
+  } catch (error) {
+    if (isPermissionDenied(error)) {
+      throw error;
+    }
+
+    const tracks: MediaStreamTrack[] = [];
+    let audioError: unknown;
+    let videoError: unknown;
+
+    try {
+      const videoOnlyStream = await navigator.mediaDevices.getUserMedia({
+        video: getVideoConstraints(),
+      });
+      tracks.push(...videoOnlyStream.getVideoTracks());
+    } catch (nextError) {
+      videoError = nextError;
+    }
+
+    try {
+      const audioOnlyStream = await navigator.mediaDevices.getUserMedia({
+        audio: true,
+      });
+      tracks.push(...audioOnlyStream.getAudioTracks());
+    } catch (nextError) {
+      audioError = nextError;
+    }
+
+    if (tracks.length === 0) {
+      throw error;
+    }
+
+    const partialMessage = getPartialMediaMessage(audioError, videoError);
+
+    if (partialMessage !== undefined) {
+      showError(partialMessage);
+    }
+
+    return new MediaStream(tracks);
+  }
+}
+
+function getFullMediaConstraints(): MediaStreamConstraints {
+  return {
+    audio: true,
+    video: getVideoConstraints(),
+  };
+}
+
+function getVideoConstraints(): MediaTrackConstraints {
+  return {
+    facingMode: "user",
+    width: { ideal: 1280 },
+    height: { ideal: 720 },
+  };
 }
 
 async function connectSignaling(
@@ -663,6 +754,76 @@ function toIceCandidatePayload(candidate: RTCIceCandidate): IceCandidatePayload 
   };
 }
 
+function toggleLocalMedia(kind: "audio" | "video"): void {
+  const tracks = getLiveLocalTracks(kind);
+
+  if (tracks.length === 0) {
+    showError(
+      kind === "audio"
+        ? "No microphone track is available."
+        : "No camera track is available.",
+    );
+    render();
+    return;
+  }
+
+  const nextEnabled =
+    kind === "audio" ? !microphoneEnabled : !cameraEnabled;
+
+  if (kind === "audio") {
+    microphoneEnabled = nextEnabled;
+  } else {
+    cameraEnabled = nextEnabled;
+  }
+
+  setTrackEnabled(kind, nextEnabled);
+  render();
+}
+
+function setTrackEnabled(kind: "audio" | "video", enabled: boolean): void {
+  for (const track of getLiveLocalTracks(kind)) {
+    track.enabled = enabled;
+  }
+}
+
+function applyLocalMediaState(): void {
+  setTrackEnabled("audio", microphoneEnabled);
+  setTrackEnabled("video", cameraEnabled);
+}
+
+function bindLocalTrackEvents(): void {
+  for (const track of localStream?.getTracks() ?? []) {
+    track.addEventListener("ended", () => {
+      if (track.kind === "audio" && getLiveLocalTracks("audio").length === 0) {
+        microphoneEnabled = false;
+      }
+
+      if (track.kind === "video" && getLiveLocalTracks("video").length === 0) {
+        cameraEnabled = false;
+      }
+
+      render();
+    });
+  }
+}
+
+function getLiveLocalTracks(kind: "audio" | "video"): MediaStreamTrack[] {
+  const tracks =
+    kind === "audio"
+      ? (localStream?.getAudioTracks() ?? [])
+      : (localStream?.getVideoTracks() ?? []);
+
+  return tracks.filter((track) => track.readyState === "live");
+}
+
+function hasLiveLocalTrack(kind: "audio" | "video"): boolean {
+  return getLiveLocalTracks(kind).length > 0;
+}
+
+function hasEnabledLocalTrack(kind: "audio" | "video"): boolean {
+  return getLiveLocalTracks(kind).some((track) => track.enabled);
+}
+
 function leaveRoom(options: { stopMedia?: boolean } = {}): void {
   const currentSocket = socket;
 
@@ -781,18 +942,81 @@ function render(): void {
   connectionPill.dataset.state = connectionState;
   connectionPill.textContent = getConnectionLabel(connectionState);
   signalingStatus.textContent = getConnectionLabel(connectionState);
-  cameraStatus.textContent = getPermissionLabel(cameraPermission, mediaStatus);
-  microphoneStatus.textContent = getPermissionLabel(
-    microphonePermission,
-    mediaStatus,
-  );
+  cameraStatus.textContent = getDeviceStatusLabel("video");
+  microphoneStatus.textContent = getDeviceStatusLabel("audio");
   mediaStatusText.textContent = getMediaLabel(mediaStatus);
   roomStatus.textContent =
     activeRoomId === undefined ? "No room joined" : `Room ${activeRoomId}`;
-  videoPlaceholder.hidden = mediaStatus === "ready";
 
+  renderMediaControls();
+  renderVideoPlaceholder();
   renderPeers();
   renderRemoteVideos();
+}
+
+function renderMediaControls(): void {
+  renderMediaToggle(microphoneToggle, "audio", microphoneEnabled);
+  renderMediaToggle(cameraToggle, "video", cameraEnabled);
+}
+
+function renderMediaToggle(
+  button: HTMLButtonElement,
+  kind: "audio" | "video",
+  enabled: boolean,
+): void {
+  const hasTrack = hasLiveLocalTrack(kind);
+  const label = kind === "audio" ? "Microphone" : "Camera";
+
+  button.disabled = mediaStatus !== "ready" || !hasTrack;
+  button.dataset.state = hasTrack ? (enabled ? "on" : "off") : "missing";
+  button.ariaPressed = hasTrack ? String(enabled) : "false";
+  button.textContent = hasTrack
+    ? `${label} ${enabled ? "on" : "off"}`
+    : `No ${label.toLowerCase()}`;
+}
+
+function renderVideoPlaceholder(): void {
+  const hasCamera = hasLiveLocalTrack("video");
+  const cameraIsEnabled = hasEnabledLocalTrack("video");
+
+  videoPlaceholder.hidden = hasCamera && cameraIsEnabled;
+
+  if (mediaStatus === "requesting") {
+    videoPlaceholderTitle.textContent = "Requesting media";
+    videoPlaceholderDetail.textContent = "Waiting for browser permission";
+    return;
+  }
+
+  if (mediaStatus === "blocked") {
+    videoPlaceholderTitle.textContent = "Permission blocked";
+    videoPlaceholderDetail.textContent = "Camera or microphone access was denied";
+    return;
+  }
+
+  if (mediaStatus === "unavailable") {
+    videoPlaceholderTitle.textContent = "Media unavailable";
+    videoPlaceholderDetail.textContent = "No usable camera or microphone was found";
+    return;
+  }
+
+  if (mediaStatus === "ready" && !hasCamera) {
+    videoPlaceholderTitle.textContent = "No camera";
+    videoPlaceholderDetail.textContent = hasLiveLocalTrack("audio")
+      ? "Microphone is available"
+      : "No local media tracks are active";
+    return;
+  }
+
+  if (mediaStatus === "ready" && !cameraIsEnabled) {
+    videoPlaceholderTitle.textContent = "Camera off";
+    videoPlaceholderDetail.textContent = hasEnabledLocalTrack("audio")
+      ? "Microphone is still on"
+      : "Microphone is off";
+    return;
+  }
+
+  videoPlaceholderTitle.textContent = "Local preview";
+  videoPlaceholderDetail.textContent = "Camera and microphone are off";
 }
 
 function renderPeers(): void {
@@ -1016,7 +1240,7 @@ function getMediaLabel(status: MediaStatus): string {
     case "requesting":
       return "Requesting media";
     case "ready":
-      return "Preview active";
+      return `${getMediaSummary("video")}, ${getMediaSummary("audio")}`;
     case "blocked":
       return "Permission blocked";
     case "unavailable":
@@ -1024,16 +1248,27 @@ function getMediaLabel(status: MediaStatus): string {
   }
 }
 
-function getPermissionLabel(
-  permission: PermissionStateName,
-  status: MediaStatus,
-): string {
-  if (status === "ready") {
-    return "Ready";
+function getDeviceStatusLabel(kind: "audio" | "video"): string {
+  const permission = kind === "audio" ? microphonePermission : cameraPermission;
+
+  if (mediaStatus === "ready") {
+    if (!hasLiveLocalTrack(kind)) {
+      return "Missing";
+    }
+
+    return hasEnabledLocalTrack(kind) ? "On" : "Off";
   }
 
-  if (status === "blocked") {
+  if (mediaStatus === "requesting") {
+    return "Requesting";
+  }
+
+  if (mediaStatus === "blocked") {
     return "Blocked";
+  }
+
+  if (mediaStatus === "unavailable") {
+    return "Unavailable";
   }
 
   switch (permission) {
@@ -1046,6 +1281,35 @@ function getPermissionLabel(
     case "unknown":
       return "Unknown";
   }
+}
+
+function getMediaSummary(kind: "audio" | "video"): string {
+  const label = kind === "audio" ? "mic" : "camera";
+
+  if (!hasLiveLocalTrack(kind)) {
+    return `no ${label}`;
+  }
+
+  return `${label} ${hasEnabledLocalTrack(kind) ? "on" : "off"}`;
+}
+
+function getPartialMediaMessage(
+  audioError: unknown,
+  videoError: unknown,
+): string | undefined {
+  if (audioError !== undefined && videoError !== undefined) {
+    return undefined;
+  }
+
+  if (audioError !== undefined) {
+    return "Microphone is unavailable; joined with camera only.";
+  }
+
+  if (videoError !== undefined) {
+    return "Camera is unavailable; joined with microphone only.";
+  }
+
+  return undefined;
 }
 
 function getPeerStateLabel(

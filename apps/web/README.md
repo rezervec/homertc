@@ -17,6 +17,7 @@ Set `VITE_SIGNALING_URL` to use a different signaling server.
 - join and leave controls
 - local camera preview
 - remote peer video rendering
+- microphone and camera toggles
 - camera and microphone permission handling
 - basic signaling errors and peer presence
 - WebRTC offer, answer, and ICE candidate exchange
