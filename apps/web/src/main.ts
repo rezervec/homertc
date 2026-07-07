@@ -16,6 +16,43 @@ type PeerLeftMessage = {
   peerId: string;
 };
 
+type OfferMessage = {
+  kind: "offer";
+  roomId: string;
+  fromPeerId: string;
+  toPeerId: string;
+  offer: {
+    type: "offer";
+    sdp: string;
+  };
+};
+
+type AnswerMessage = {
+  kind: "answer";
+  roomId: string;
+  fromPeerId: string;
+  toPeerId: string;
+  answer: {
+    type: "answer";
+    sdp: string;
+  };
+};
+
+type IceCandidatePayload = {
+  candidate: string;
+  sdpMid?: string | null;
+  sdpMLineIndex?: number | null;
+  usernameFragment?: string | null;
+};
+
+type IceCandidateMessage = {
+  kind: "ice-candidate";
+  roomId: string;
+  fromPeerId: string;
+  toPeerId: string;
+  candidate: IceCandidatePayload;
+};
+
 type ErrorMessage = {
   kind: "error";
   code: string;
@@ -25,7 +62,29 @@ type ErrorMessage = {
   peerId?: string;
 };
 
-type ServerMessage = PeerJoinedMessage | PeerLeftMessage | ErrorMessage;
+type ServerMessage =
+  | PeerJoinedMessage
+  | PeerLeftMessage
+  | OfferMessage
+  | AnswerMessage
+  | IceCandidateMessage
+  | ErrorMessage;
+
+type ClientMessage =
+  | {
+      kind: "join-room";
+      roomId: string;
+      peerId: string;
+      peerName?: string;
+    }
+  | {
+      kind: "leave-room";
+      roomId: string;
+      peerId: string;
+    }
+  | OfferMessage
+  | AnswerMessage
+  | IceCandidateMessage;
 
 type MediaStatus =
   | "not-requested"
@@ -34,9 +93,27 @@ type MediaStatus =
   | "blocked"
   | "unavailable";
 
+type PeerRecord = {
+  peerId: string;
+  peerName?: string;
+  connectionState: RTCPeerConnectionState | "waiting";
+  remoteStream?: MediaStream;
+};
+
+type PeerConnectionState = {
+  peerId: string;
+  connection: RTCPeerConnection;
+  pendingCandidates: IceCandidatePayload[];
+  remoteStream: MediaStream;
+};
+
 const roomIdPattern = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/;
+const rtcConfiguration: RTCConfiguration = {
+  iceServers: [],
+};
 const peerId = getOrCreatePeerId();
-const peers = new Map<string, string | undefined>();
+const peers = new Map<string, PeerRecord>();
+const peerConnections = new Map<string, PeerConnectionState>();
 
 let connectionState: ConnectionState = "idle";
 let mediaStatus: MediaStatus = "not-requested";
@@ -63,7 +140,7 @@ app.innerHTML = `
       <div class="connection-pill" data-state="idle" id="connection-pill">Offline</div>
     </header>
 
-    <section class="workspace" aria-label="Room controls and local preview">
+    <section class="workspace" aria-label="Room controls and video">
       <form class="control-panel" id="room-form">
         <div class="field-group">
           <label for="room-input">Room</label>
@@ -120,18 +197,28 @@ app.innerHTML = `
         <p class="error-message" id="error-message" role="alert" aria-live="polite" hidden></p>
       </form>
 
-      <section class="preview-panel" aria-label="Local media preview">
-        <div class="video-frame">
-          <video id="local-video" autoplay muted playsinline></video>
-          <div class="video-placeholder" id="video-placeholder">
-            <strong>Local preview</strong>
-            <span>Camera and microphone are off</span>
+      <section class="video-column">
+        <section class="preview-panel" aria-label="Local media preview">
+          <div class="video-frame">
+            <video id="local-video" autoplay muted playsinline></video>
+            <div class="video-placeholder" id="video-placeholder">
+              <strong>Local preview</strong>
+              <span>Camera and microphone are off</span>
+            </div>
           </div>
-        </div>
-        <div class="preview-footer">
-          <span id="media-status">Media not requested</span>
-          <span id="room-status">No room joined</span>
-        </div>
+          <div class="preview-footer">
+            <span id="media-status">Media not requested</span>
+            <span id="room-status">No room joined</span>
+          </div>
+        </section>
+
+        <section class="remote-panel" aria-label="Remote peer video">
+          <div class="section-heading">
+            <h2>Remote video</h2>
+            <span id="remote-count">0</span>
+          </div>
+          <div class="remote-grid" id="remote-grid"></div>
+        </section>
       </section>
     </section>
   </main>
@@ -151,6 +238,8 @@ const localVideo = getElement<HTMLVideoElement>("local-video");
 const videoPlaceholder = getElement<HTMLDivElement>("video-placeholder");
 const peerList = getElement<HTMLUListElement>("peer-list");
 const peerCount = getElement<HTMLSpanElement>("peer-count");
+const remoteGrid = getElement<HTMLDivElement>("remote-grid");
+const remoteCount = getElement<HTMLSpanElement>("remote-count");
 const mediaStatusText = getElement<HTMLSpanElement>("media-status");
 const roomStatus = getElement<HTMLSpanElement>("room-status");
 
@@ -191,15 +280,21 @@ async function joinRoom(): Promise<void> {
     return;
   }
 
+  if (!("RTCPeerConnection" in window)) {
+    showError("WebRTC is not available in this browser.");
+    return;
+  }
+
   connectionState = "joining";
   mediaStatus = "requesting";
+  activeRoomId = roomId;
   peers.clear();
+  cleanupAllPeerConnections();
   render();
 
   try {
     await startLocalPreview();
     await connectSignaling(roomId, peerName);
-    activeRoomId = roomId;
     connectionState = "joined";
     window.localStorage.setItem("homertc:last-room", roomId);
 
@@ -251,7 +346,10 @@ async function connectSignaling(
   isIntentionalDisconnect = false;
 
   nextSocket.addEventListener("message", (event) => {
-    handleServerMessage(event.data);
+    void handleServerMessage(event.data).catch((error: unknown) => {
+      showError(getReadableError(error));
+      render();
+    });
   });
 
   nextSocket.addEventListener("close", () => {
@@ -260,6 +358,8 @@ async function connectSignaling(
     }
 
     socket = undefined;
+    cleanupAllPeerConnections();
+    peers.clear();
 
     if (!isIntentionalDisconnect && connectionState === "joined") {
       connectionState = "disconnected";
@@ -277,17 +377,15 @@ async function connectSignaling(
 
   await waitForSocketOpen(nextSocket);
 
-  const joinMessage = {
+  sendSignal({
     kind: "join-room",
     roomId,
     peerId,
     ...(peerName.length === 0 ? {} : { peerName }),
-  };
-
-  nextSocket.send(JSON.stringify(joinMessage));
+  });
 }
 
-function handleServerMessage(data: unknown): void {
+async function handleServerMessage(data: unknown): Promise<void> {
   let message: ServerMessage;
 
   try {
@@ -299,14 +397,27 @@ function handleServerMessage(data: unknown): void {
   }
 
   if (message.kind === "peer-joined") {
-    peers.set(message.peerId, message.peerName);
-    render();
+    await handlePeerJoined(message);
     return;
   }
 
   if (message.kind === "peer-left") {
-    peers.delete(message.peerId);
-    render();
+    handlePeerLeft(message);
+    return;
+  }
+
+  if (message.kind === "offer") {
+    await handleOffer(message);
+    return;
+  }
+
+  if (message.kind === "answer") {
+    await handleAnswer(message);
+    return;
+  }
+
+  if (message.kind === "ice-candidate") {
+    await handleIceCandidate(message);
     return;
   }
 
@@ -314,6 +425,242 @@ function handleServerMessage(data: unknown): void {
     showError(message.message);
     render();
   }
+}
+
+async function handlePeerJoined(message: PeerJoinedMessage): Promise<void> {
+  if (!isMessageForCurrentRoom(message.roomId) || message.peerId === peerId) {
+    return;
+  }
+
+  upsertPeer(message.peerId, message.peerName);
+  getOrCreatePeerConnection(message.peerId);
+  render();
+
+  // Deterministic offer ownership prevents both peers from creating offers at once.
+  if (shouldCreateOffer(message.peerId)) {
+    await createAndSendOffer(message.peerId);
+  }
+}
+
+function handlePeerLeft(message: PeerLeftMessage): void {
+  if (!isMessageForCurrentRoom(message.roomId)) {
+    return;
+  }
+
+  removePeer(message.peerId);
+  render();
+}
+
+async function handleOffer(message: OfferMessage): Promise<void> {
+  if (
+    !isMessageForCurrentRoom(message.roomId) ||
+    message.toPeerId !== peerId ||
+    message.fromPeerId === peerId
+  ) {
+    return;
+  }
+
+  upsertPeer(message.fromPeerId);
+  const peerConnection = getOrCreatePeerConnection(message.fromPeerId);
+
+  await peerConnection.connection.setRemoteDescription(message.offer);
+  await flushPendingCandidates(peerConnection);
+
+  const answer = await peerConnection.connection.createAnswer();
+  await peerConnection.connection.setLocalDescription(answer);
+
+  const localDescription = peerConnection.connection.localDescription;
+
+  if (localDescription?.type !== "answer") {
+    throw new Error("Could not create an answer for the remote peer.");
+  }
+
+  sendSignal({
+    kind: "answer",
+    roomId: message.roomId,
+    fromPeerId: peerId,
+    toPeerId: message.fromPeerId,
+    answer: {
+      type: "answer",
+      sdp: localDescription.sdp,
+    },
+  });
+}
+
+async function handleAnswer(message: AnswerMessage): Promise<void> {
+  if (
+    !isMessageForCurrentRoom(message.roomId) ||
+    message.toPeerId !== peerId ||
+    message.fromPeerId === peerId
+  ) {
+    return;
+  }
+
+  const peerConnection = peerConnections.get(message.fromPeerId);
+
+  if (peerConnection === undefined) {
+    return;
+  }
+
+  await peerConnection.connection.setRemoteDescription(message.answer);
+  await flushPendingCandidates(peerConnection);
+}
+
+async function handleIceCandidate(message: IceCandidateMessage): Promise<void> {
+  if (
+    !isMessageForCurrentRoom(message.roomId) ||
+    message.toPeerId !== peerId ||
+    message.fromPeerId === peerId
+  ) {
+    return;
+  }
+
+  upsertPeer(message.fromPeerId);
+  const peerConnection = getOrCreatePeerConnection(message.fromPeerId);
+
+  await addRemoteCandidate(peerConnection, message.candidate);
+}
+
+function getOrCreatePeerConnection(remotePeerId: string): PeerConnectionState {
+  const currentConnection = peerConnections.get(remotePeerId);
+
+  if (currentConnection !== undefined) {
+    return currentConnection;
+  }
+
+  const connection = new RTCPeerConnection(rtcConfiguration);
+  const remoteStream = new MediaStream();
+  const peerConnection: PeerConnectionState = {
+    peerId: remotePeerId,
+    connection,
+    pendingCandidates: [],
+    remoteStream,
+  };
+
+  if (localStream !== undefined) {
+    for (const track of localStream.getTracks()) {
+      connection.addTrack(track, localStream);
+    }
+  }
+
+  connection.addEventListener("icecandidate", (event) => {
+    if (event.candidate === null || activeRoomId === undefined) {
+      return;
+    }
+
+    sendSignal({
+      kind: "ice-candidate",
+      roomId: activeRoomId,
+      fromPeerId: peerId,
+      toPeerId: remotePeerId,
+      candidate: toIceCandidatePayload(event.candidate),
+    });
+  });
+
+  connection.addEventListener("track", (event) => {
+    const tracks = event.streams[0]?.getTracks() ?? [event.track];
+
+    for (const track of tracks) {
+      const hasTrack = remoteStream
+        .getTracks()
+        .some((currentTrack) => currentTrack.id === track.id);
+
+      if (!hasTrack) {
+        remoteStream.addTrack(track);
+      }
+    }
+
+    const peer = upsertPeer(remotePeerId);
+    peer.remoteStream = remoteStream;
+    render();
+  });
+
+  connection.addEventListener("connectionstatechange", () => {
+    const peer = upsertPeer(remotePeerId);
+
+    peer.connectionState = connection.connectionState;
+
+    if (connection.connectionState === "failed") {
+      showError("Peer connection failed.");
+    }
+
+    render();
+  });
+
+  const peer = upsertPeer(remotePeerId);
+  peer.remoteStream = remoteStream;
+  peer.connectionState = connection.connectionState;
+  peerConnections.set(remotePeerId, peerConnection);
+
+  return peerConnection;
+}
+
+async function createAndSendOffer(remotePeerId: string): Promise<void> {
+  if (activeRoomId === undefined) {
+    return;
+  }
+
+  const peerConnection = getOrCreatePeerConnection(remotePeerId);
+
+  if (peerConnection.connection.signalingState !== "stable") {
+    return;
+  }
+
+  const offer = await peerConnection.connection.createOffer();
+  await peerConnection.connection.setLocalDescription(offer);
+
+  const localDescription = peerConnection.connection.localDescription;
+
+  if (localDescription?.type !== "offer") {
+    throw new Error("Could not create an offer for the remote peer.");
+  }
+
+  sendSignal({
+    kind: "offer",
+    roomId: activeRoomId,
+    fromPeerId: peerId,
+    toPeerId: remotePeerId,
+    offer: {
+      type: "offer",
+      sdp: localDescription.sdp,
+    },
+  });
+}
+
+async function addRemoteCandidate(
+  peerConnection: PeerConnectionState,
+  candidate: IceCandidatePayload,
+): Promise<void> {
+  if (peerConnection.connection.remoteDescription === null) {
+    // ICE can arrive before SDP over signaling, so hold it until a remote description exists.
+    peerConnection.pendingCandidates.push(candidate);
+    return;
+  }
+
+  await peerConnection.connection.addIceCandidate(candidate);
+}
+
+async function flushPendingCandidates(
+  peerConnection: PeerConnectionState,
+): Promise<void> {
+  const candidates = peerConnection.pendingCandidates.splice(0);
+
+  for (const candidate of candidates) {
+    await peerConnection.connection.addIceCandidate(candidate);
+  }
+}
+
+function toIceCandidatePayload(candidate: RTCIceCandidate): IceCandidatePayload {
+  return {
+    candidate: candidate.candidate,
+    ...(candidate.sdpMid === null ? {} : { sdpMid: candidate.sdpMid }),
+    ...(candidate.sdpMLineIndex === null
+      ? {}
+      : { sdpMLineIndex: candidate.sdpMLineIndex }),
+    ...(candidate.usernameFragment === null
+      ? {}
+      : { usernameFragment: candidate.usernameFragment }),
+  };
 }
 
 function leaveRoom(options: { stopMedia?: boolean } = {}): void {
@@ -326,19 +673,18 @@ function leaveRoom(options: { stopMedia?: boolean } = {}): void {
     currentSocket.readyState === WebSocket.OPEN &&
     activeRoomId !== undefined
   ) {
-    currentSocket.send(
-      JSON.stringify({
-        kind: "leave-room",
-        roomId: activeRoomId,
-        peerId,
-      }),
-    );
+    sendSignal({
+      kind: "leave-room",
+      roomId: activeRoomId,
+      peerId,
+    });
   }
 
   currentSocket?.close();
   socket = undefined;
   activeRoomId = undefined;
   peers.clear();
+  cleanupAllPeerConnections();
   connectionState = "idle";
 
   if (options.stopMedia ?? true) {
@@ -359,6 +705,68 @@ function stopLocalPreview(): void {
   if (mediaStatus !== "blocked" && mediaStatus !== "unavailable") {
     mediaStatus = "not-requested";
   }
+}
+
+function removePeer(remotePeerId: string): void {
+  cleanupPeerConnection(remotePeerId);
+  peers.delete(remotePeerId);
+}
+
+function cleanupAllPeerConnections(): void {
+  for (const remotePeerId of [...peerConnections.keys()]) {
+    cleanupPeerConnection(remotePeerId);
+  }
+}
+
+function cleanupPeerConnection(remotePeerId: string): void {
+  const peerConnection = peerConnections.get(remotePeerId);
+
+  if (peerConnection === undefined) {
+    return;
+  }
+
+  peerConnection.connection.close();
+
+  for (const track of peerConnection.remoteStream.getTracks()) {
+    track.stop();
+  }
+
+  peerConnections.delete(remotePeerId);
+}
+
+function upsertPeer(remotePeerId: string, peerName?: string): PeerRecord {
+  const currentPeer = peers.get(remotePeerId);
+
+  if (currentPeer !== undefined) {
+    if (peerName !== undefined) {
+      currentPeer.peerName = peerName;
+    }
+
+    return currentPeer;
+  }
+
+  const nextPeer: PeerRecord = {
+    peerId: remotePeerId,
+    connectionState: "waiting",
+    ...(peerName === undefined ? {} : { peerName }),
+  };
+
+  peers.set(remotePeerId, nextPeer);
+
+  return nextPeer;
+}
+
+function sendSignal(message: ClientMessage): void {
+  const currentSocket = socket;
+
+  if (
+    currentSocket === undefined ||
+    currentSocket.readyState !== WebSocket.OPEN
+  ) {
+    return;
+  }
+
+  currentSocket.send(JSON.stringify(message));
 }
 
 function render(): void {
@@ -384,6 +792,7 @@ function render(): void {
   videoPlaceholder.hidden = mediaStatus === "ready";
 
   renderPeers();
+  renderRemoteVideos();
 }
 
 function renderPeers(): void {
@@ -399,16 +808,69 @@ function renderPeers(): void {
     return;
   }
 
-  for (const [id, name] of peers) {
+  for (const peer of peers.values()) {
     const item = document.createElement("li");
     const label = document.createElement("span");
     const detail = document.createElement("small");
 
-    label.textContent = name ?? id;
-    detail.textContent = name === undefined ? "connected" : id;
+    label.textContent = peer.peerName ?? peer.peerId;
+    detail.textContent =
+      peer.peerName === undefined
+        ? getPeerStateLabel(peer.connectionState)
+        : `${peer.peerId} - ${getPeerStateLabel(peer.connectionState)}`;
 
     item.append(label, detail);
     peerList.append(item);
+  }
+}
+
+function renderRemoteVideos(): void {
+  remoteGrid.replaceChildren();
+  remoteCount.textContent = String(peers.size);
+
+  if (peers.size === 0) {
+    const emptyState = document.createElement("div");
+    emptyState.className = "remote-empty";
+    emptyState.textContent =
+      connectionState === "joined" ? "Waiting for remote video" : "Not joined";
+    remoteGrid.append(emptyState);
+    return;
+  }
+
+  for (const peer of peers.values()) {
+    const card = document.createElement("article");
+    const frame = document.createElement("div");
+    const video = document.createElement("video");
+    const footer = document.createElement("div");
+    const name = document.createElement("span");
+    const state = document.createElement("small");
+
+    card.className = "remote-card";
+    frame.className = "remote-video-frame";
+    footer.className = "remote-card-footer";
+    video.autoplay = true;
+    video.playsInline = true;
+    video.controls = true;
+
+    if (
+      peer.remoteStream !== undefined &&
+      peer.remoteStream.getTracks().length > 0
+    ) {
+      video.srcObject = peer.remoteStream;
+      void video.play().catch(() => undefined);
+      frame.append(video);
+    } else {
+      const placeholder = document.createElement("div");
+      placeholder.className = "remote-placeholder";
+      placeholder.textContent = "Waiting for stream";
+      frame.append(placeholder);
+    }
+
+    name.textContent = peer.peerName ?? peer.peerId;
+    state.textContent = getPeerStateLabel(peer.connectionState);
+    footer.append(name, state);
+    card.append(frame, footer);
+    remoteGrid.append(card);
   }
 }
 
@@ -486,8 +948,16 @@ function waitForSocketOpen(nextSocket: WebSocket): Promise<void> {
   });
 }
 
+function isMessageForCurrentRoom(roomId: string): boolean {
+  return activeRoomId !== undefined && roomId === activeRoomId;
+}
+
+function shouldCreateOffer(remotePeerId: string): boolean {
+  return peerId < remotePeerId;
+}
+
 function getOrCreatePeerId(): string {
-  const existingPeerId = window.localStorage.getItem("homertc:peer-id");
+  const existingPeerId = window.sessionStorage.getItem("homertc:peer-id");
 
   if (existingPeerId !== null && roomIdPattern.test(existingPeerId)) {
     return existingPeerId;
@@ -498,7 +968,7 @@ function getOrCreatePeerId(): string {
       ? crypto.randomUUID()
       : `peer-${Math.random().toString(36).slice(2, 12)}`;
 
-  window.localStorage.setItem("homertc:peer-id", nextPeerId);
+  window.sessionStorage.setItem("homertc:peer-id", nextPeerId);
 
   return nextPeerId;
 }
@@ -575,6 +1045,27 @@ function getPermissionLabel(
       return "Ask";
     case "unknown":
       return "Unknown";
+  }
+}
+
+function getPeerStateLabel(
+  state: RTCPeerConnectionState | "waiting",
+): string {
+  switch (state) {
+    case "new":
+      return "new";
+    case "connecting":
+      return "connecting";
+    case "connected":
+      return "connected";
+    case "disconnected":
+      return "disconnected";
+    case "failed":
+      return "failed";
+    case "closed":
+      return "closed";
+    case "waiting":
+      return "waiting";
   }
 }
 
