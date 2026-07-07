@@ -136,7 +136,8 @@ h2 {
 }
 
 .control-panel,
-.preview-panel {
+.preview-panel,
+.remote-panel {
   border: 1px solid #d9d2c7;
   border-radius: 8px;
   background: rgba(255, 253, 248, 0.94);
@@ -147,6 +148,11 @@ h2 {
   display: grid;
   gap: 16px;
   padding: 18px;
+}
+
+.video-column {
+  display: grid;
+  gap: 18px;
 }
 
 .field-group {
@@ -292,7 +298,8 @@ h2 {
   line-height: 1.4;
 }
 
-.preview-panel {
+.preview-panel,
+.remote-panel {
   overflow: hidden;
 }
 
@@ -338,6 +345,79 @@ h2 {
   background: #fffdf8;
 }
 
+.remote-panel {
+  display: grid;
+  gap: 14px;
+  padding: 16px;
+}
+
+.remote-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 12px;
+}
+
+.remote-card {
+  overflow: hidden;
+  border: 1px solid #dfd8cf;
+  border-radius: 8px;
+  background: #fffdf8;
+}
+
+.remote-video-frame {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  min-height: 160px;
+  background: #252724;
+}
+
+.remote-video-frame video {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  background: #252724;
+}
+
+.remote-placeholder,
+.remote-empty {
+  display: grid;
+  min-height: 120px;
+  place-content: center;
+  color: #d9d2c7;
+  background: #252724;
+  font-size: 0.9rem;
+  text-align: center;
+}
+
+.remote-empty {
+  min-height: 140px;
+  border-radius: 8px;
+}
+
+.remote-card-footer {
+  display: grid;
+  gap: 2px;
+  padding: 9px 10px;
+}
+
+.remote-card-footer span,
+.remote-card-footer small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.remote-card-footer span {
+  color: #202124;
+  font-weight: 800;
+}
+
+.remote-card-footer small {
+  color: #6a6964;
+  font-size: 0.78rem;
+}
+
 @media (max-width: 860px) {
   .workspace {
     grid-template-columns: 1fr;
@@ -347,7 +427,7 @@ h2 {
     order: 2;
   }
 
-  .preview-panel {
+  .video-column {
     order: 1;
   }
 }

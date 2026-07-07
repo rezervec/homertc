@@ -16,7 +16,9 @@ Set `VITE_SIGNALING_URL` to use a different signaling server.
 - room name input
 - join and leave controls
 - local camera preview
+- remote peer video rendering
 - camera and microphone permission handling
 - basic signaling errors and peer presence
+- WebRTC offer, answer, and ICE candidate exchange
 
-No WebRTC peer connection logic is included yet.
+TURN configuration is not exposed in the UI yet.
