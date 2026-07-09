@@ -1,7 +1,9 @@
 import websocket from "@fastify/websocket";
 import {
   ClientToServerMessageSchema,
+  IceSettingsSchema,
   ServerToClientMessageSchema,
+  buildIceSettingsResponse,
   signalingMessageKinds,
   type ClientToServerMessage,
   type ErrorMessage,
@@ -19,13 +21,16 @@ import Fastify, {
 import { pathToFileURL } from "node:url";
 import type { WebSocket } from "ws";
 
+import { IceSettingsStore } from "./ice-settings.js";
 import { RoomRegistry, type PeerSession } from "./rooms.js";
 
 export const SIGNALING_PATH = "/signaling";
+export const ICE_SETTINGS_PATH = "/api/ice-settings";
 
 export type BuildSignalingServerOptions = {
   logger?: FastifyServerOptions["logger"];
   rooms?: RoomRegistry;
+  iceSettingsStore?: IceSettingsStore;
 };
 
 const openSocketState = 1;
@@ -38,10 +43,56 @@ export function buildSignalingServer(
     logger: options.logger ?? true,
   });
   const rooms = options.rooms ?? new RoomRegistry();
+  const iceSettingsStore = options.iceSettingsStore ?? new IceSettingsStore();
+
+  app.addHook("onRequest", (request, reply, done) => {
+    reply.header("Access-Control-Allow-Origin", "*");
+    reply.header("Access-Control-Allow-Methods", "GET, PUT, OPTIONS");
+    reply.header("Access-Control-Allow-Headers", "content-type");
+
+    if (request.method === "OPTIONS") {
+      void reply.code(204).send();
+      return;
+    }
+
+    done();
+  });
 
   void app.register(websocket);
 
   void app.register(async (routes) => {
+    routes.get(ICE_SETTINGS_PATH, async (request, reply) => {
+      try {
+        return await iceSettingsStore.readResponse();
+      } catch (error) {
+        request.log.error(error, "failed to read ICE settings");
+        return reply.code(500).send({
+          error: "Could not read ICE settings.",
+        });
+      }
+    });
+
+    routes.put(ICE_SETTINGS_PATH, async (request, reply) => {
+      const parsedSettings = IceSettingsSchema.safeParse(request.body);
+
+      if (!parsedSettings.success) {
+        return reply.code(400).send({
+          error: "ICE settings must include a valid mode and coturn settings.",
+        });
+      }
+
+      try {
+        const settings = await iceSettingsStore.write(parsedSettings.data);
+
+        return buildIceSettingsResponse(settings);
+      } catch (error) {
+        request.log.error(error, "failed to save ICE settings");
+        return reply.code(500).send({
+          error: "Could not save ICE settings.",
+        });
+      }
+    });
+
     routes.get(SIGNALING_PATH, { websocket: true }, (socket, request) => {
       const log = request.log;
 
@@ -492,4 +543,5 @@ if (isMain) {
 }
 
 export { RoomRegistry };
+export { IceSettingsStore };
 export type { PeerSession, RoomSnapshot } from "./rooms.js";

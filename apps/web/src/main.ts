@@ -1,7 +1,20 @@
 import "./styles.css";
 
+import {
+  IceSettingsResponseSchema,
+  IceSettingsSchema,
+  buildIceSettingsResponse,
+  defaultIceSettings,
+  getIceSettingsWarnings,
+  type IceServer,
+  type IceServerMode,
+  type IceSettings,
+  type IceSettingsResponse,
+} from "@homertc/protocol";
+
 type ConnectionState = "idle" | "joining" | "joined" | "disconnected";
 type PermissionStateName = "unknown" | "prompt" | "granted" | "denied";
+type IceSettingsStatus = "loading" | "ready" | "saving" | "error";
 
 type PeerJoinedMessage = {
   kind: "peer-joined";
@@ -108,9 +121,6 @@ type PeerConnectionState = {
 };
 
 const roomIdPattern = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/;
-const rtcConfiguration: RTCConfiguration = {
-  iceServers: [],
-};
 const peerId = getOrCreatePeerId();
 const peers = new Map<string, PeerRecord>();
 const peerConnections = new Map<string, PeerConnectionState>();
@@ -125,6 +135,10 @@ let localStream: MediaStream | undefined;
 let isIntentionalDisconnect = false;
 let microphoneEnabled = true;
 let cameraEnabled = true;
+let iceSettingsStatus: IceSettingsStatus = "loading";
+let iceSettingsStatusMessage = "Loading ICE settings";
+let iceSettingsResponse: IceSettingsResponse =
+  buildIceSettingsResponse(defaultIceSettings);
 
 const app = document.querySelector<HTMLDivElement>("#app");
 
@@ -209,6 +223,80 @@ app.innerHTML = `
           </button>
         </div>
 
+        <section class="settings-panel" aria-label="ICE server settings">
+          <div class="section-heading">
+            <h2>ICE settings</h2>
+            <span id="ice-settings-mode">Loading</span>
+          </div>
+
+          <div class="mode-control" role="radiogroup" aria-label="ICE mode">
+            <label>
+              <input type="radio" name="ice-mode" value="google-stun" />
+              <span>Google STUN</span>
+            </label>
+            <label>
+              <input type="radio" name="ice-mode" value="coturn" />
+              <span>coturn</span>
+            </label>
+            <label>
+              <input type="radio" name="ice-mode" value="google-stun-coturn" />
+              <span>Google STUN + coturn</span>
+            </label>
+          </div>
+
+          <div class="field-group">
+            <label for="coturn-urls-input">coturn URLs</label>
+            <textarea
+              id="coturn-urls-input"
+              spellcheck="false"
+              rows="3"
+              placeholder="turn:turn.example.lan:3478?transport=udp"
+            ></textarea>
+          </div>
+
+          <div class="field-group">
+            <label for="coturn-username-input">coturn username</label>
+            <input
+              id="coturn-username-input"
+              autocomplete="off"
+              spellcheck="false"
+              placeholder="home-user"
+            />
+          </div>
+
+          <div class="field-group">
+            <label for="coturn-credential-input">coturn credential</label>
+            <input
+              id="coturn-credential-input"
+              autocomplete="off"
+              spellcheck="false"
+              type="password"
+              placeholder="turn password"
+            />
+          </div>
+
+          <button
+            class="secondary-button"
+            id="save-ice-settings-button"
+            type="button"
+          >
+            Save ICE settings
+          </button>
+
+          <p
+            class="settings-status"
+            id="ice-settings-status"
+            aria-live="polite"
+          ></p>
+          <p
+            class="warning-message"
+            id="ice-settings-warning"
+            role="alert"
+            aria-live="polite"
+            hidden
+          ></p>
+        </section>
+
         <div class="peer-panel">
           <div class="section-heading">
             <h2>Room peers</h2>
@@ -271,9 +359,30 @@ const mediaStatusText = getElement<HTMLSpanElement>("media-status");
 const roomStatus = getElement<HTMLSpanElement>("room-status");
 const microphoneToggle = getElement<HTMLButtonElement>("microphone-toggle");
 const cameraToggle = getElement<HTMLButtonElement>("camera-toggle");
+const iceModeInputs = [
+  ...document.querySelectorAll<HTMLInputElement>('input[name="ice-mode"]'),
+];
+const iceSettingsMode = getElement<HTMLSpanElement>("ice-settings-mode");
+const coturnUrlsInput = getElement<HTMLTextAreaElement>("coturn-urls-input");
+const coturnUsernameInput = getElement<HTMLInputElement>(
+  "coturn-username-input",
+);
+const coturnCredentialInput = getElement<HTMLInputElement>(
+  "coturn-credential-input",
+);
+const saveIceSettingsButton = getElement<HTMLButtonElement>(
+  "save-ice-settings-button",
+);
+const iceSettingsStatusText = getElement<HTMLParagraphElement>(
+  "ice-settings-status",
+);
+const iceSettingsWarning = getElement<HTMLParagraphElement>(
+  "ice-settings-warning",
+);
 
 roomInput.value = window.localStorage.getItem("homertc:last-room") ?? "";
 nameInput.value = window.localStorage.getItem("homertc:display-name") ?? "";
+setIceSettingsFormValues(iceSettingsResponse.settings);
 
 roomForm.addEventListener("submit", (event) => {
   event.preventDefault();
@@ -288,10 +397,28 @@ microphoneToggle.addEventListener("click", () => {
 cameraToggle.addEventListener("click", () => {
   toggleLocalMedia("video");
 });
+for (const input of iceModeInputs) {
+  input.addEventListener("change", () => {
+    renderIceSettingsPanel();
+  });
+}
+coturnUrlsInput.addEventListener("input", () => {
+  renderIceSettingsPanel();
+});
+coturnUsernameInput.addEventListener("input", () => {
+  renderIceSettingsPanel();
+});
+coturnCredentialInput.addEventListener("input", () => {
+  renderIceSettingsPanel();
+});
+saveIceSettingsButton.addEventListener("click", () => {
+  void saveIceSettings();
+});
 window.addEventListener("beforeunload", () => {
   leaveRoom({ stopMedia: true });
 });
 
+void loadIceSettings();
 void refreshPermissionState();
 render();
 
@@ -319,6 +446,8 @@ async function joinRoom(): Promise<void> {
     showError("WebRTC is not available in this browser.");
     return;
   }
+
+  await loadIceSettings();
 
   connectionState = "joining";
   mediaStatus = "requesting";
@@ -619,7 +748,7 @@ function getOrCreatePeerConnection(remotePeerId: string): PeerConnectionState {
     return currentConnection;
   }
 
-  const connection = new RTCPeerConnection(rtcConfiguration);
+  const connection = new RTCPeerConnection(getRtcConfiguration());
   const remoteStream = new MediaStream();
   const peerConnection: PeerConnectionState = {
     peerId: remotePeerId,
@@ -949,6 +1078,7 @@ function render(): void {
     activeRoomId === undefined ? "No room joined" : `Room ${activeRoomId}`;
 
   renderMediaControls();
+  renderIceSettingsPanel();
   renderVideoPlaceholder();
   renderPeers();
   renderRemoteVideos();
@@ -1098,6 +1228,190 @@ function renderRemoteVideos(): void {
   }
 }
 
+async function loadIceSettings(): Promise<void> {
+  iceSettingsStatus = "loading";
+  iceSettingsStatusMessage = "Loading ICE settings";
+  renderIceSettingsPanel();
+
+  try {
+    const response = await fetch(getIceSettingsUrl(), {
+      headers: {
+        Accept: "application/json",
+      },
+    });
+
+    if (!response.ok) {
+      throw new Error("Could not load ICE settings.");
+    }
+
+    iceSettingsResponse = IceSettingsResponseSchema.parse(
+      (await response.json()) as unknown,
+    );
+    setIceSettingsFormValues(iceSettingsResponse.settings);
+    iceSettingsStatus = "ready";
+    iceSettingsStatusMessage = getIceSettingsStatusMessage();
+  } catch (error) {
+    iceSettingsStatus = "error";
+    iceSettingsStatusMessage = getReadableError(error);
+  }
+
+  render();
+}
+
+async function saveIceSettings(): Promise<void> {
+  clearError();
+
+  const nextSettings = readIceSettingsForm();
+  const parsedSettings = IceSettingsSchema.safeParse(nextSettings);
+
+  if (!parsedSettings.success) {
+    iceSettingsStatus = "error";
+    iceSettingsStatusMessage = "ICE settings are invalid.";
+    renderIceSettingsPanel();
+    return;
+  }
+
+  iceSettingsStatus = "saving";
+  iceSettingsStatusMessage = "Saving ICE settings";
+  renderIceSettingsPanel();
+
+  try {
+    const response = await fetch(getIceSettingsUrl(), {
+      method: "PUT",
+      headers: {
+        Accept: "application/json",
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(parsedSettings.data),
+    });
+
+    if (!response.ok) {
+      throw new Error("Could not save ICE settings.");
+    }
+
+    iceSettingsResponse = IceSettingsResponseSchema.parse(
+      (await response.json()) as unknown,
+    );
+    setIceSettingsFormValues(iceSettingsResponse.settings);
+    iceSettingsStatus = "ready";
+    iceSettingsStatusMessage = "ICE settings saved";
+  } catch (error) {
+    iceSettingsStatus = "error";
+    iceSettingsStatusMessage = getReadableError(error);
+  }
+
+  render();
+}
+
+function renderIceSettingsPanel(): void {
+  const formSettings = readIceSettingsForm();
+  const formWarnings = getIceSettingsWarnings(formSettings);
+  const savedWarnings = iceSettingsResponse.warnings;
+  const warnings = formWarnings.length > 0 ? formWarnings : savedWarnings;
+
+  iceSettingsMode.textContent = getIceModeLabel(formSettings.mode);
+  saveIceSettingsButton.disabled =
+    iceSettingsStatus === "loading" || iceSettingsStatus === "saving";
+  coturnUrlsInput.disabled = saveIceSettingsButton.disabled;
+  coturnUsernameInput.disabled = saveIceSettingsButton.disabled;
+  coturnCredentialInput.disabled = saveIceSettingsButton.disabled;
+
+  for (const input of iceModeInputs) {
+    input.disabled = saveIceSettingsButton.disabled;
+  }
+
+  iceSettingsStatusText.dataset.state = iceSettingsStatus;
+  iceSettingsStatusText.textContent = iceSettingsStatusMessage;
+
+  if (warnings.length === 0) {
+    iceSettingsWarning.hidden = true;
+    iceSettingsWarning.textContent = "";
+    return;
+  }
+
+  iceSettingsWarning.hidden = false;
+  iceSettingsWarning.textContent = warnings.join(" ");
+}
+
+function readIceSettingsForm(): IceSettings {
+  return {
+    mode: getSelectedIceMode(),
+    coturn: {
+      urls: parseCoturnUrls(coturnUrlsInput.value),
+      username: coturnUsernameInput.value.trim(),
+      credential: coturnCredentialInput.value.trim(),
+    },
+  };
+}
+
+function setIceSettingsFormValues(settings: IceSettings): void {
+  for (const input of iceModeInputs) {
+    input.checked = input.value === settings.mode;
+  }
+
+  coturnUrlsInput.value = settings.coturn.urls.join("\n");
+  coturnUsernameInput.value = settings.coturn.username;
+  coturnCredentialInput.value = settings.coturn.credential;
+}
+
+function getSelectedIceMode(): IceServerMode {
+  const selectedInput = iceModeInputs.find((input) => input.checked);
+
+  if (selectedInput?.value === "coturn") {
+    return "coturn";
+  }
+
+  if (selectedInput?.value === "google-stun-coturn") {
+    return "google-stun-coturn";
+  }
+
+  return "google-stun";
+}
+
+function parseCoturnUrls(value: string): string[] {
+  return value
+    .split(/[\n,]/)
+    .map((url) => url.trim())
+    .filter((url) => url.length > 0);
+}
+
+function getIceSettingsStatusMessage(): string {
+  const count = iceSettingsResponse.iceServers.length;
+
+  if (count === 0) {
+    return "No ICE servers configured";
+  }
+
+  return `${count} ICE ${count === 1 ? "server" : "servers"} configured`;
+}
+
+function getIceModeLabel(mode: IceServerMode): string {
+  switch (mode) {
+    case "google-stun":
+      return "Google STUN";
+    case "coturn":
+      return "coturn";
+    case "google-stun-coturn":
+      return "STUN + TURN";
+  }
+}
+
+function getRtcConfiguration(): RTCConfiguration {
+  return {
+    iceServers: iceSettingsResponse.iceServers.map(toRtcIceServer),
+  };
+}
+
+function toRtcIceServer(server: IceServer): RTCIceServer {
+  return {
+    urls: server.urls,
+    ...(server.username === undefined ? {} : { username: server.username }),
+    ...(server.credential === undefined
+      ? {}
+      : { credential: server.credential }),
+  };
+}
+
 async function refreshPermissionState(): Promise<void> {
   const permissions = navigator.permissions;
 
@@ -1137,6 +1451,24 @@ function getSignalingUrl(): string {
 
   const url = new URL("/signaling", window.location.href);
   url.protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
+
+  if (window.location.port === "5173") {
+    url.port = "3001";
+  }
+
+  return url.toString();
+}
+
+function getIceSettingsUrl(): string {
+  const configuredUrl = import.meta.env.VITE_SIGNALING_HTTP_URL as
+    | string
+    | undefined;
+
+  if (configuredUrl !== undefined && configuredUrl.trim().length > 0) {
+    return new URL("/api/ice-settings", configuredUrl).toString();
+  }
+
+  const url = new URL("/api/ice-settings", window.location.href);
 
   if (window.location.port === "5173") {
     url.port = "3001";

@@ -35,6 +35,10 @@ importers:
         version: 8.18.1
 
   apps/web:
+    dependencies:
+      '@homertc/protocol':
+        specifier: workspace:*
+        version: link:../../packages/protocol
     devDependencies:
       vite:
         specifier: ^8.1.3
