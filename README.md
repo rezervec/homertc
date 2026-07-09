@@ -48,6 +48,7 @@ pnpm dev:signaling
 ## Documentation
 
 - [Architecture](docs/architecture.md)
+- [ICE settings](docs/ice-settings.md)
 - [Technical scope](docs/technical-scope.md)
 
 ## License

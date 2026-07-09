@@ -1,0 +1,11 @@
+{
+  "mode": "google-stun",
+  "coturn": {
+    "urls": [
+      "turn:turn.example.lan:3478?transport=udp",
+      "turn:turn.example.lan:3478?transport=tcp"
+    ],
+    "username": "replace-with-coturn-username",
+    "credential": "replace-with-coturn-password"
+  }
+}

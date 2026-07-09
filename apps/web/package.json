@@ -12,6 +12,9 @@
     "lint": "echo \"@homertc/web: lint not configured yet\"",
     "test": "echo \"@homertc/web: tests not configured yet\""
   },
+  "dependencies": {
+    "@homertc/protocol": "workspace:*"
+  },
   "devDependencies": {
     "vite": "^8.1.3"
   }
