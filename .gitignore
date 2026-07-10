@@ -30,3 +30,4 @@ Thumbs.db
 
 # Local runtime configuration
 data/ice-servers.json
+deploy/coturn/turnserver.conf
