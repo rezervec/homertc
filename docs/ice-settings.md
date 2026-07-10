@@ -2,6 +2,8 @@
 
 HomeRTC stores local ICE server settings in `data/ice-servers.json`. This file is ignored by Git because coturn credentials may be private.
 
+See [STUN and TURN](stun-turn.md) for when Google STUN is enough and when optional coturn deployment is useful.
+
 Start from the example:
 
 ```sh

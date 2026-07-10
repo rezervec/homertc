@@ -19,8 +19,12 @@ apps/
   signaling/    Future signaling service
 packages/
   protocol/     Future shared message contracts
+deploy/
+  coturn/       Optional coturn Docker Compose example
 docs/
   architecture.md
+  ice-settings.md
+  stun-turn.md
   technical-scope.md
 ```
 
@@ -49,6 +53,7 @@ pnpm dev:signaling
 
 - [Architecture](docs/architecture.md)
 - [ICE settings](docs/ice-settings.md)
+- [STUN and TURN](docs/stun-turn.md)
 - [Technical scope](docs/technical-scope.md)
 
 ## License
