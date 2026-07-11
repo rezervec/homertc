@@ -88,11 +88,11 @@ Use `coturn` mode if you want HomeRTC to return only your coturn server. Use `go
 
 The example deployment uses these inbound ports on the coturn host:
 
-| Port | Protocol | Purpose |
-| --- | --- | --- |
-| `3478` | UDP | STUN and TURN over UDP. Required for the best WebRTC path. |
-| `3478` | TCP | TURN over TCP fallback for networks that block UDP. |
-| `49152-49200` | UDP | Relay port range used by coturn for media allocations in this example. |
+| Port          | Protocol | Purpose                                                                |
+| ------------- | -------- | ---------------------------------------------------------------------- |
+| `3478`        | UDP      | STUN and TURN over UDP. Required for the best WebRTC path.             |
+| `3478`        | TCP      | TURN over TCP fallback for networks that block UDP.                    |
+| `49152-49200` | UDP      | Relay port range used by coturn for media allocations in this example. |
 
 If you change `min-port` or `max-port` in `turnserver.conf`, update the Docker Compose port range and any firewall rules to match.
 

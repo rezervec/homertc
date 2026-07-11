@@ -9,7 +9,7 @@
     "start": "node dist/index.js",
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "lint": "echo \"@homertc/signaling: lint not configured yet\"",
+    "lint": "eslint .",
     "test": "pnpm --filter @homertc/protocol build && pnpm run build && node --test"
   },
   "dependencies": {

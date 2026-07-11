@@ -433,9 +433,7 @@ function sendMessage(
   socket.send(JSON.stringify(parsedMessage));
 }
 
-function parseClientMessage(
-  rawMessage: WebSocket.RawData,
-):
+function parseClientMessage(rawMessage: WebSocket.RawData):
   | { ok: true; message: ClientToServerMessage }
   | {
       ok: false;
