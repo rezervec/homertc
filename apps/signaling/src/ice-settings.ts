@@ -31,12 +31,19 @@ export class IceSettingsStore {
         return defaultIceSettings;
       }
 
-      throw new Error(`Could not read ICE settings: ${getErrorMessage(error)}`);
+      throw new Error(
+        `Could not read ICE settings: ${getErrorMessage(error)}`,
+        {
+          cause: error,
+        },
+      );
     }
   }
 
   async write(settings: IceSettings): Promise<IceSettings> {
-    const nextSettings = normalizeIceSettings(IceSettingsSchema.parse(settings));
+    const nextSettings = normalizeIceSettings(
+      IceSettingsSchema.parse(settings),
+    );
 
     await mkdir(dirname(this.filePath), { recursive: true });
     await writeFile(

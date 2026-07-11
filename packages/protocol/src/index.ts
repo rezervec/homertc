@@ -29,7 +29,8 @@ export const RoomIdSchema = z
   .min(1)
   .max(128)
   .regex(/^[A-Za-z0-9][A-Za-z0-9._-]*$/, {
-    message: "Room IDs may contain letters, numbers, dots, underscores, and hyphens.",
+    message:
+      "Room IDs may contain letters, numbers, dots, underscores, and hyphens.",
   });
 export type RoomId = z.infer<typeof RoomIdSchema>;
 
@@ -38,7 +39,8 @@ export const PeerIdSchema = z
   .min(1)
   .max(128)
   .regex(/^[A-Za-z0-9][A-Za-z0-9._-]*$/, {
-    message: "Peer IDs may contain letters, numbers, dots, underscores, and hyphens.",
+    message:
+      "Peer IDs may contain letters, numbers, dots, underscores, and hyphens.",
   });
 export type PeerId = z.infer<typeof PeerIdSchema>;
 

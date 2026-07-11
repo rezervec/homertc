@@ -1,5 +1,7 @@
 # HomeRTC
 
+[![CI](https://github.com/rezervec/homertc/actions/workflows/ci.yml/badge.svg)](https://github.com/rezervec/homertc/actions/workflows/ci.yml)
+
 HomeRTC is a small self-hosted WebRTC app for private browser-to-browser video calls on home servers and Raspberry Pi.
 
 The repository is currently an initial scaffold. WebRTC call logic, protocol schemas, and the signaling server are intentionally not implemented yet.

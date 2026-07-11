@@ -100,11 +100,7 @@ type ClientMessage =
   | IceCandidateMessage;
 
 type MediaStatus =
-  | "not-requested"
-  | "requesting"
-  | "ready"
-  | "blocked"
-  | "unavailable";
+  "not-requested" | "requesting" | "ready" | "blocked" | "unavailable";
 
 type PeerRecord = {
   peerId: string;
@@ -347,7 +343,9 @@ const microphoneStatus = getElement<HTMLElement>("microphone-status");
 const errorMessage = getElement<HTMLParagraphElement>("error-message");
 const localVideo = getElement<HTMLVideoElement>("local-video");
 const videoPlaceholder = getElement<HTMLDivElement>("video-placeholder");
-const videoPlaceholderTitle = getElement<HTMLElement>("video-placeholder-title");
+const videoPlaceholderTitle = getElement<HTMLElement>(
+  "video-placeholder-title",
+);
 const videoPlaceholderDetail = getElement<HTMLElement>(
   "video-placeholder-detail",
 );
@@ -870,7 +868,9 @@ async function flushPendingCandidates(
   }
 }
 
-function toIceCandidatePayload(candidate: RTCIceCandidate): IceCandidatePayload {
+function toIceCandidatePayload(
+  candidate: RTCIceCandidate,
+): IceCandidatePayload {
   return {
     candidate: candidate.candidate,
     ...(candidate.sdpMid === null ? {} : { sdpMid: candidate.sdpMid }),
@@ -896,8 +896,7 @@ function toggleLocalMedia(kind: "audio" | "video"): void {
     return;
   }
 
-  const nextEnabled =
-    kind === "audio" ? !microphoneEnabled : !cameraEnabled;
+  const nextEnabled = kind === "audio" ? !microphoneEnabled : !cameraEnabled;
 
   if (kind === "audio") {
     microphoneEnabled = nextEnabled;
@@ -1119,13 +1118,15 @@ function renderVideoPlaceholder(): void {
 
   if (mediaStatus === "blocked") {
     videoPlaceholderTitle.textContent = "Permission blocked";
-    videoPlaceholderDetail.textContent = "Camera or microphone access was denied";
+    videoPlaceholderDetail.textContent =
+      "Camera or microphone access was denied";
     return;
   }
 
   if (mediaStatus === "unavailable") {
     videoPlaceholderTitle.textContent = "Media unavailable";
-    videoPlaceholderDetail.textContent = "No usable camera or microphone was found";
+    videoPlaceholderDetail.textContent =
+      "No usable camera or microphone was found";
     return;
   }
 
@@ -1442,8 +1443,7 @@ async function queryPermission(name: string): Promise<PermissionStateName> {
 
 function getSignalingUrl(): string {
   const configuredUrl = import.meta.env.VITE_SIGNALING_URL as
-    | string
-    | undefined;
+    string | undefined;
 
   if (configuredUrl !== undefined && configuredUrl.trim().length > 0) {
     return configuredUrl;
@@ -1461,8 +1461,7 @@ function getSignalingUrl(): string {
 
 function getIceSettingsUrl(): string {
   const configuredUrl = import.meta.env.VITE_SIGNALING_HTTP_URL as
-    | string
-    | undefined;
+    string | undefined;
 
   if (configuredUrl !== undefined && configuredUrl.trim().length > 0) {
     return new URL("/api/ice-settings", configuredUrl).toString();
@@ -1644,9 +1643,7 @@ function getPartialMediaMessage(
   return undefined;
 }
 
-function getPeerStateLabel(
-  state: RTCPeerConnectionState | "waiting",
-): string {
+function getPeerStateLabel(state: RTCPeerConnectionState | "waiting"): string {
   switch (state) {
     case "new":
       return "new";

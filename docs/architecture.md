@@ -22,6 +22,7 @@ HomeRTC has three main parts:
 ### Web app
 
 Responsible for:
+
 - local media permissions
 - room UI
 - WebRTC peer connection
@@ -30,11 +31,13 @@ Responsible for:
 ### Signaling server
 
 Responsible for:
+
 - room lifecycle
 - peer discovery
 - forwarding offer/answer/ICE candidate messages
 
 Not responsible for:
+
 - handling video/audio media
 - storing user data
 - authentication in v0.1

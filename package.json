@@ -19,8 +19,10 @@
     "dev:web": "pnpm --filter @homertc/web dev",
     "dev:signaling": "pnpm --filter @homertc/signaling dev",
     "build": "pnpm -r --if-present build",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
     "typecheck": "pnpm -r --if-present typecheck",
-    "lint": "pnpm -r --if-present lint",
+    "lint": "eslint . && pnpm format:check",
     "test": "pnpm -r --if-present test"
   },
   "keywords": [
@@ -30,6 +32,12 @@
     "home-server"
   ],
   "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "eslint": "^10.6.0",
+    "eslint-config-prettier": "^10.1.8",
+    "globals": "^17.7.0",
+    "prettier": "^3.9.5",
+    "typescript-eslint": "^8.63.0",
     "typescript": "^5.8.0"
   }
 }

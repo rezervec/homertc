@@ -173,5 +173,8 @@ test("separates client-to-server and server-to-client lifecycle messages", () =>
   assert.equal(ClientToServerMessageSchema.safeParse(joinRoom).success, true);
   assert.equal(ServerToClientMessageSchema.safeParse(joinRoom).success, false);
   assert.equal(ServerToClientMessageSchema.safeParse(peerJoined).success, true);
-  assert.equal(ClientToServerMessageSchema.safeParse(peerJoined).success, false);
+  assert.equal(
+    ClientToServerMessageSchema.safeParse(peerJoined).success,
+    false,
+  );
 });
