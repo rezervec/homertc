@@ -21,7 +21,7 @@
     "build": "pnpm -r --if-present build",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "typecheck": "pnpm -r --if-present typecheck",
+    "typecheck": "tsc -b tsconfig.json",
     "lint": "eslint . && pnpm format:check",
     "test": "pnpm -r --if-present test"
   },

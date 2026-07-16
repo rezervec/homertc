@@ -8,7 +8,7 @@
     "dev": "vite --host 0.0.0.0",
     "build": "pnpm run typecheck && vite build",
     "preview": "vite preview --host 0.0.0.0",
-    "typecheck": "pnpm --filter @homertc/protocol build && tsc -p tsconfig.json --noEmit",
+    "typecheck": "tsc -b tsconfig.json",
     "lint": "eslint .",
     "test": "echo \"@homertc/web: no tests yet\""
   },
