@@ -26,6 +26,7 @@ deploy/
 docs/
   architecture.md
   ice-settings.md
+  raspberry-pi.md
   stun-turn.md
   technical-scope.md
 ```
@@ -55,6 +56,7 @@ pnpm dev:signaling
 
 - [Architecture](docs/architecture.md)
 - [ICE settings](docs/ice-settings.md)
+- [Raspberry Pi deployment](docs/raspberry-pi.md)
 - [STUN and TURN](docs/stun-turn.md)
 - [Technical scope](docs/technical-scope.md)
 
